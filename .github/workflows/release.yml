@@ -1,0 +1,72 @@
+name: Build and release
+
+# Makes a GitHub Release with a freshly built PedalScribe.exe when:
+#   - the number in source/version.txt changes on main  (e.g. 5 -> 6 makes release v6)
+#   - a tag like v6 is pushed
+#   - "Run workflow" is clicked on the Actions tab with a version filled in
+# "Run workflow" with the version left blank just builds (exe attached to the run).
+on:
+  push:
+    branches: [main]
+    paths: ['source/version.txt']
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version to release, e.g. 6 (leave blank for a test build only)'
+        required: false
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Work out version
+        id: ver
+        shell: pwsh
+        run: |
+          $tag = ''
+          if ('${{ github.ref_type }}' -eq 'tag') { $tag = '${{ github.ref_name }}' }
+          elseif ('${{ github.event_name }}' -eq 'workflow_dispatch') {
+            $v = '${{ inputs.version }}'.Trim().TrimStart('v')
+            if ($v -ne '') { $tag = "v$v" }
+          }
+          elseif (Test-Path source/version.txt) { $tag = 'v' + (Get-Content source/version.txt -Raw).Trim().TrimStart('v') }
+          "tag=$tag" >> $env:GITHUB_OUTPUT
+          "Release tag: '$tag'"
+
+      - name: Build PedalScribe.exe
+        run: >
+          dotnet publish source/PedalScribe.csproj -c Release -r win-x64 --self-contained true
+          -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true
+          -p:EnableCompressionInSingleFile=true -o dist
+
+      - name: Publish release
+        if: steps.ver.outputs.tag != ''
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.ver.outputs.tag }}
+          target_commitish: ${{ github.sha }}
+          name: PedalScribe ${{ steps.ver.outputs.tag }}
+          body: |
+            Download **PedalScribe.exe** below. It's a single file with no install needed.
+            On first run, Windows SmartScreen may warn: click **More info → Run anyway**.
+            **README.txt** is the quick user guide.
+          files: |
+            dist/PedalScribe.exe
+            source/README.txt
+
+      - name: Attach exe to the run (manual builds)
+        if: steps.ver.outputs.tag == ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: PedalScribe
+          path: dist/PedalScribe.exe
