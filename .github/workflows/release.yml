@@ -49,6 +49,19 @@ jobs:
           -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true
           -p:EnableCompressionInSingleFile=true -o dist
 
+      - name: Build installer (Inno Setup)
+        shell: pwsh
+        run: |
+          $v = '${{ steps.ver.outputs.tag }}'.TrimStart('v')
+          if ($v -eq '') { $v = 'test' }
+          # Pinned Inno Setup compiler from NuGet (no install needed)
+          Invoke-WebRequest https://www.nuget.org/api/v2/package/Tools.InnoSetup/6.7.1 -OutFile innosetup.zip
+          Expand-Archive innosetup.zip -DestinationPath innosetup -Force
+          $iscc = (Get-ChildItem innosetup -Recurse -Filter ISCC.exe | Select-Object -First 1).FullName
+          & $iscc "/DMyAppVersion=$v" source/installer.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Get-ChildItem dist
+
       - name: Publish release
         if: steps.ver.outputs.tag != ''
         uses: softprops/action-gh-release@v2
@@ -57,10 +70,14 @@ jobs:
           target_commitish: ${{ github.sha }}
           name: PedalScribe ${{ steps.ver.outputs.tag }}
           body: |
-            Download **PedalScribe.exe** below. It's a single file with no install needed.
+            Two ways to get it, pick one:
+            - **PedalScribe-Setup.exe**: installer. Adds a Start Menu shortcut and an uninstaller; no admin rights needed.
+            - **PedalScribe.exe**: portable. A single file, nothing to install; run it from anywhere.
+
             On first run, Windows SmartScreen may warn: click **More info → Run anyway**.
             **README.txt** is the quick user guide.
           files: |
+            dist/PedalScribe-Setup.exe
             dist/PedalScribe.exe
             source/README.txt
 
@@ -69,4 +86,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: PedalScribe
-          path: dist/PedalScribe.exe
+          path: |
+            dist/PedalScribe.exe
+            dist/PedalScribe-Setup.exe
