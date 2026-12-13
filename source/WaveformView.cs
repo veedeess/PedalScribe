@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Drawing2D;
@@ -42,6 +43,16 @@ namespace PedalScribe
 
         /// <summary>User clicked the waveform/ruler at this time (seconds).</summary>
         public event Action<double> SeekRequested;
+
+        // ---- markers ----
+        public static readonly Color MarkerColor = Color.FromArgb(255, 208, 70);
+        public MarkerSet Markers { get; set; }
+        public event Action<double> MarkerAddRequested;
+        public event Action<Marker> MarkerRenameRequested;
+        public event Action<Marker> MarkerDeleteRequested;
+        readonly List<KeyValuePair<Rectangle, Marker>> flagHits = new List<KeyValuePair<Rectangle, Marker>>();
+        readonly Font flagFont = new Font("Segoe UI", 7.5f, FontStyle.Bold);
+        readonly ContextMenuStrip menu = new ContextMenuStrip();
 
         public WaveformView()
         {
@@ -205,10 +216,81 @@ namespace PedalScribe
         protected override void OnMouseDown(MouseEventArgs e)
         {
             base.OnMouseDown(e);
-            if (e.Button != MouseButtons.Left || duration <= 0 || e.Y >= AreaH) return;
-            double t = U.Clamp(viewStart + e.X * spp, 0, duration);
+            if (duration <= 0 || e.Y >= AreaH) return;
+            var hit = HitFlag(e.Location);
+            if (e.Button == MouseButtons.Right) { ShowMarkerMenu(hit, e.Location); return; }
+            if (e.Button != MouseButtons.Left) return;
+            double t = hit != null ? hit.Time : U.Clamp(viewStart + e.X * spp, 0, duration);
             lastVisible = true;
             SeekRequested?.Invoke(t);
+        }
+
+        protected override void OnMouseDoubleClick(MouseEventArgs e)
+        {
+            base.OnMouseDoubleClick(e);
+            if (e.Button != MouseButtons.Left) return;
+            var hit = HitFlag(e.Location);
+            if (hit != null) MarkerRenameRequested?.Invoke(hit);
+        }
+
+        protected override void OnMouseMove(MouseEventArgs e)
+        {
+            base.OnMouseMove(e);
+            var want = HitFlag(e.Location) != null ? Cursors.Hand : Cursors.Default;
+            if (Cursor != want) Cursor = want;
+        }
+
+        Marker HitFlag(Point p)
+        {
+            for (int i = flagHits.Count - 1; i >= 0; i--)
+                if (flagHits[i].Key.Contains(p)) return flagHits[i].Value;
+            return null;
+        }
+
+        void ShowMarkerMenu(Marker hit, Point at)
+        {
+            menu.Items.Clear();
+            if (hit != null)
+            {
+                menu.Items.Add("Rename marker " + hit.Number + "…", null, (s, e) => MarkerRenameRequested?.Invoke(hit));
+                menu.Items.Add("Delete marker " + hit.Number, null, (s, e) => MarkerDeleteRequested?.Invoke(hit));
+            }
+            else
+            {
+                double t = U.Clamp(viewStart + at.X * spp, 0, duration);
+                menu.Items.Add("Add marker here", null, (s, e) => MarkerAddRequested?.Invoke(t));
+            }
+            Theme.Style(menu);
+            menu.Show(this, at);
+        }
+
+        void DrawMarkers(Graphics g)
+        {
+            flagHits.Clear();
+            if (Markers == null || duration <= 0) return;
+            int top = RulerHeight + 2;
+            using (var line = new Pen(Color.FromArgb(190, MarkerColor)) { DashStyle = DashStyle.Dash })
+            using (var fill = new SolidBrush(MarkerColor))
+            {
+                foreach (var m in Markers.ByTime)
+                {
+                    double x = (m.Time - viewStart) / spp;
+                    if (x < -300 || x > W) continue;
+                    int xi = (int)Math.Round(x);
+                    g.DrawLine(line, xi, RulerHeight, xi, AreaH - 1);
+
+                    string text = m.Display;
+                    if (text.Length > 28) text = text.Substring(0, 27) + "…";
+                    var sz = TextRenderer.MeasureText(text, flagFont, Size.Empty, TextFormatFlags.NoPadding);
+                    var r = new Rectangle(xi, top, sz.Width + 10, 16);
+                    g.FillRectangle(fill, r);
+                    TextRenderer.DrawText(g, text, flagFont, r, Color.FromArgb(24, 24, 26),
+                        TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+                    var hitBox = r;
+                    hitBox.Inflate(2, 2);
+                    flagHits.Add(new KeyValuePair<Rectangle, Marker>(hitBox, m));
+                }
+            }
         }
 
         // ---------------- rendering ----------------
@@ -368,6 +450,8 @@ namespace PedalScribe
             if (cache != null) g.DrawImageUnscaled(cache, 0, 0);
             else g.Clear(BackColor);
 
+            DrawMarkers(g);
+
             if (duration > 0)
             {
                 double x = (Playhead - viewStart) / spp;
@@ -388,6 +472,8 @@ namespace PedalScribe
             if (disposing)
             {
                 cache?.Dispose();
+                flagFont.Dispose();
+                menu.Dispose();
                 rulerFont.Dispose();
                 msgFont.Dispose();
             }

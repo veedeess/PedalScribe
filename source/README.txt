@@ -51,6 +51,26 @@ If they say "No pedal", check the USB plug. The program reconnects
 by itself as soon as the pedal is plugged in.
 
 
+MARKERS
+-------
+Drop numbered markers anywhere in the recording to come back to later.
+
+  Add a marker    Press M, or click the flag button next to the
+                  transport buttons. It goes where the playhead is.
+                  You can also right-click the waveform > Add marker here.
+  Jump to one     Markers are numbered 1, 2, 3... automatically.
+                  Press a number key to jump to that marker
+                  (1-9, and 0 for marker 10).
+  Label one       Double-click its flag and type a label,
+                  e.g. "Witness sworn in".
+  Rename/delete   Right-click a flag.
+  See them all    The Markers menu lists every marker with its time.
+                  Click one to jump there.
+
+Markers are saved automatically and come back the next time you open
+the same file. If you delete one, the next new marker reuses its number.
+
+
 KEYBOARD
 --------
 (These only work while PedalScribe is the window in front.)
@@ -60,6 +80,8 @@ KEYBOARD
   Right arrow or F8    Fast-forward (hold)
   Home                 Jump to the beginning
   End                  Jump to the end
+  M                    Add a marker at the playhead
+  1-9, 0               Jump to marker 1-9 (0 = marker 10)
   Ctrl+O               Open a file
   Ctrl+1 / Ctrl+3      Zoom in / out on the waveform
   Ctrl+F               Fit the whole recording on screen
@@ -69,10 +91,13 @@ KEYBOARD
 MOUSE
 -----
   Click the waveform     Jump to that spot
+  Click a marker flag    Jump to that marker
+  Double-click a flag    Label the marker
+  Right-click            Add a marker here / rename or delete a marker
   Mouse wheel            Zoom in / out
   Shift + mouse wheel    Scroll left / right
   On-screen buttons      Start, Rewind (hold), Play/Pause,
-                         Fast-forward (hold), End
+                         Fast-forward (hold), End, Add marker (flag)
 
 
 THE SCREEN

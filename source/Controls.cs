@@ -6,7 +6,7 @@ using System.Windows.Forms;
 
 namespace PedalScribe
 {
-    enum TransportKind { SkipStart, Rewind, Play, FastForward, SkipEnd }
+    enum TransportKind { SkipStart, Rewind, Play, FastForward, SkipEnd, Marker }
 
     static class Glyphs
     {
@@ -47,6 +47,14 @@ namespace PedalScribe
                     case TransportKind.SkipEnd:
                         g.FillRectangle(b, cx + s * 0.41f, cy - s, s * 0.32f, s * 2);
                         Tri(g, b, cx + s * 0.28f, cy, s, 1, 0);
+                        break;
+                    case TransportKind.Marker:
+                        {
+                            float px = cx - s * 0.9f, pw = s * 0.24f, top = cy - s * 1.1f;
+                            g.FillRectangle(b, px, top, pw, s * 2.2f);                 // pole
+                            g.FillPolygon(b, new[] {                                   // flag
+                                new PointF(px + pw, top), new PointF(cx + s * 0.9f, top + s * 0.48f), new PointF(px + pw, top + s * 0.96f) });
+                        }
                         break;
                 }
             }
@@ -304,6 +312,56 @@ namespace PedalScribe
         {
             if (disposing) font.Dispose();
             base.Dispose(disposing);
+        }
+    }
+
+    /// <summary>Small dark text-entry dialog. Returns null if cancelled.</summary>
+    static class Prompt
+    {
+        public static string Show(IWin32Window owner, string title, string text, string value)
+        {
+            using (var f = new Form())
+            {
+                f.AutoScaleDimensions = new SizeF(96F, 96F);
+                f.AutoScaleMode = AutoScaleMode.Dpi;
+                f.Text = title;
+                f.FormBorderStyle = FormBorderStyle.FixedDialog;
+                f.StartPosition = FormStartPosition.CenterParent;
+                f.MinimizeBox = false;
+                f.MaximizeBox = false;
+                f.ShowInTaskbar = false;
+                f.ClientSize = new Size(340, 108);
+                f.BackColor = Theme.Panel;
+                f.ForeColor = Theme.Text;
+
+                var lbl = new Label { Text = text, AutoSize = true, Location = new Point(12, 12), ForeColor = Theme.Text };
+                var tb = new TextBox
+                {
+                    Text = value ?? "", Location = new Point(12, 34), Width = 316,
+                    BackColor = Color.FromArgb(28, 28, 30), ForeColor = Theme.Text, BorderStyle = BorderStyle.FixedSingle
+                };
+                var ok = DarkButton("OK", new Point(172, 72));
+                var cancel = DarkButton("Cancel", new Point(253, 72));
+                ok.DialogResult = DialogResult.OK;
+                cancel.DialogResult = DialogResult.Cancel;
+                f.AcceptButton = ok;
+                f.CancelButton = cancel;
+                f.Controls.AddRange(new Control[] { lbl, tb, ok, cancel });
+                f.HandleCreated += (s, e) => Theme.DarkTitleBar(f.Handle);
+                f.Shown += (s, e) => { tb.Focus(); tb.SelectAll(); };
+                return f.ShowDialog(owner) == DialogResult.OK ? tb.Text : null;
+            }
+        }
+
+        static Button DarkButton(string text, Point at)
+        {
+            var b = new Button
+            {
+                Text = text, Location = at, Size = new Size(75, 26), FlatStyle = FlatStyle.Flat,
+                BackColor = Theme.PanelLight, ForeColor = Theme.Text, UseVisualStyleBackColor = false
+            };
+            b.FlatAppearance.BorderColor = Theme.Border;
+            return b;
         }
     }
 

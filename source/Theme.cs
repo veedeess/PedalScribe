@@ -57,11 +57,14 @@ namespace PedalScribe
             foreach (ToolStripItem item in strip.Items) StyleItem(item);
         }
 
+        public static void StyleDropDown(ToolStripDropDownItem dd) => StyleItem(dd);
+
         static void StyleItem(ToolStripItem item)
         {
             item.ForeColor = Text;
             if (item is ToolStripDropDownItem dd)
             {
+                dd.DropDown.Renderer = new DarkRenderer();
                 dd.DropDown.BackColor = Panel;
                 dd.DropDown.ForeColor = Text;
                 foreach (ToolStripItem sub in dd.DropDownItems) StyleItem(sub);

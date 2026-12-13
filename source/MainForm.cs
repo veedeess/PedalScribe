@@ -11,6 +11,7 @@ namespace PedalScribe
         const string AppName = "PedalScribe";
 
         readonly AudioEngine engine = new AudioEngine();
+        readonly MarkerSet markers = new MarkerSet();
         readonly FootPedal pedal = new FootPedal();
         WaveformPeaks peaks;
 
@@ -20,7 +21,7 @@ namespace PedalScribe
         readonly PedalIndicator pedalInd = new PedalIndicator();
         readonly SegmentedToggle playMode = new SegmentedToggle("Play pedal", "Tap", "Hold");
         readonly SegmentedToggle rwffMode = new SegmentedToggle("RW/FF pedals", "Tap", "Hold");
-        readonly TransportButton btnStart, btnRw, btnPlay, btnFf, btnEnd;
+        readonly TransportButton btnStart, btnRw, btnPlay, btnFf, btnEnd, btnMarker;
         readonly TrackBar volume;
         readonly Label volLabel;
         readonly NumericUpDown speed;
@@ -36,7 +37,7 @@ namespace PedalScribe
         bool pedalL, pedalC, pedalR;
         bool rwLatch, ffLatch;   // RW/FF pedal "Tap" mode: latched on until tapped again
         bool keyRw, keyFf, btnRwDown, btnFfDown;
-        bool spaceDown, f9Down;
+        bool spaceDown, f9Down, mDown;
         int scrubDir;            // -1 rewinding, +1 fast-forwarding, 0 idle
         bool resumeAfterScrub;   // was playing when scrub began
         double scrubPos;
@@ -50,7 +51,7 @@ namespace PedalScribe
             Text = AppName;
             BackColor = Theme.Window;
             ForeColor = Theme.Text;
-            Size = new Size(1460, 640);
+            Size = new Size(1520, 640);
             MinimumSize = new Size(900, 380);
             StartPosition = FormStartPosition.CenterScreen;
             AllowDrop = true;
@@ -67,9 +68,12 @@ namespace PedalScribe
             mView.DropDownItems.Add(new ToolStripMenuItem("Zoom &In", null, (s, e) => wave.ZoomBy(0.5)) { ShortcutKeys = Keys.Control | Keys.D1 });
             mView.DropDownItems.Add(new ToolStripMenuItem("Zoom &Out", null, (s, e) => wave.ZoomBy(2.0)) { ShortcutKeys = Keys.Control | Keys.D3 });
             mView.DropDownItems.Add(new ToolStripMenuItem("&Fit Whole File", null, (s, e) => wave.FitAll()) { ShortcutKeys = Keys.Control | Keys.F });
+            mMarkers = new ToolStripMenuItem("&Markers");
+            mMarkers.DropDownOpening += (s, e) => BuildMarkersMenu();
+            BuildMarkersMenu();
             var mHelp = new ToolStripMenuItem("&Help");
             mHelp.DropDownItems.Add(new ToolStripMenuItem("&Controls && Foot Pedal…", null, (s, e) => ShowHelp()) { ShortcutKeys = Keys.F1 });
-            menu.Items.AddRange(new ToolStripItem[] { mFile, mView, mHelp });
+            menu.Items.AddRange(new ToolStripItem[] { mFile, mView, mMarkers, mHelp });
             Theme.Style(menu);
             MainMenuStrip = menu;
 
@@ -92,6 +96,9 @@ namespace PedalScribe
 
             btnStart.Pressed += (s, e) => SeekTo(0);
             btnEnd.Pressed += (s, e) => SeekTo(engine.Duration);
+            btnMarker = new TransportButton(TransportKind.Marker, "Add a marker at the playhead (M)\nNumber keys 1–9 (0 = 10) jump to markers", tips);
+            btnMarker.Margin = new Padding(12, 5, 3, 5);
+            btnMarker.Pressed += (s, e) => AddMarker();
             btnPlay.Pressed += (s, e) => TogglePlay();
             btnRw.Pressed += (s, e) => { btnRwDown = true; UpdateScrub(); };
             btnRw.Released += (s, e) => { btnRwDown = false; UpdateScrub(); };
@@ -118,8 +125,11 @@ namespace PedalScribe
             {
                 Minimum = 1, Maximum = 30, Value = 5, DecimalPlaces = 1, Increment = 0.5m,
                 Size = new Size(58, 22), Location = new Point(84, 32),
-                BackColor = Color.FromArgb(28, 28, 30), ForeColor = Theme.Text, BorderStyle = BorderStyle.FixedSingle
+                BorderStyle = BorderStyle.FixedSingle,
+                ReadOnly = true   // arrows/spinner only, so number keys stay free for markers
             };
+            speed.BackColor = Color.FromArgb(28, 28, 30);
+            speed.ForeColor = Theme.Text;
             tips.SetToolTip(speed, "How fast rewind / fast-forward move while held (× real time)");
             var xLabel = new Label { Text = "× real time", AutoSize = true, Location = new Point(146, 35), ForeColor = Theme.TextDim };
             settings.Controls.AddRange(new Control[] { volLabel, volume, spLabel, speed, xLabel });
@@ -138,7 +148,7 @@ namespace PedalScribe
             };
             tips.SetToolTip(rwffMode, "Left/right pedal behavior:\nTap – tap to start rewinding / fast-forwarding, tap again to stop\n         (tap center to stop and play)\nHold – moves while held, stops when released");
 
-            flow.Controls.AddRange(new Control[] { btnStart, btnRw, btnPlay, btnFf, btnEnd, timecode, meter, settings, pedalInd, playMode, rwffMode });
+            flow.Controls.AddRange(new Control[] { btnStart, btnRw, btnPlay, btnFf, btnEnd, btnMarker, timecode, meter, settings, pedalInd, playMode, rwffMode });
             top.Controls.Add(flow);
 
             // ---------- status bar ----------
@@ -153,6 +163,11 @@ namespace PedalScribe
             // ---------- waveform ----------
             wave.Dock = DockStyle.Fill;
             wave.SeekRequested += SeekTo;
+            wave.Markers = markers;
+            wave.MarkerAddRequested += t => markers.Add(t);
+            wave.MarkerRenameRequested += RenameMarker;
+            wave.MarkerDeleteRequested += m => markers.Remove(m);
+            markers.Changed += (s, e) => wave.Invalidate();
 
             // Dock order: last added docks first (outermost).
             Controls.Add(wave);
@@ -254,6 +269,7 @@ namespace PedalScribe
             catch (Exception ex)
             {
                 wave.SetSource(null, 0, 44100);
+                markers.LoadFor(null);
                 Text = AppName;
                 stFile.Text = "No file loaded";
                 MessageBox.Show(this, "Couldn't open that file.\n\n" + ex.Message, AppName,
@@ -262,6 +278,7 @@ namespace PedalScribe
             }
 
             peaks = new WaveformPeaks(path, engine.TotalFrames, engine.Channels);
+            markers.LoadFor(path);
             wave.SetSource(peaks, engine.Duration, engine.SampleRate);
             meter.Channels = engine.Channels;
 
@@ -454,8 +471,75 @@ namespace PedalScribe
                     if (textEntry) return false;
                     if (down) SeekTo(engine.Duration);
                     return true;
+                case Keys.M:
+                    if (textEntry) return false;
+                    if (down && !mDown) AddMarker();
+                    mDown = down;
+                    return true;
+            }
+
+            int digit = -1;
+            if (key >= Keys.D0 && key <= Keys.D9) digit = key - Keys.D0;
+            else if (key >= Keys.NumPad0 && key <= Keys.NumPad9) digit = key - Keys.NumPad0;
+            if (digit >= 0)
+            {
+                if (textEntry || (ModifierKeys & Keys.Shift) != 0) return false;
+                if (down) JumpToMarker(digit == 0 ? 10 : digit);
+                return true;
             }
             return false;
+        }
+
+        // ---------------- markers ----------------
+
+        readonly ToolStripMenuItem mMarkers;
+
+        void AddMarker()
+        {
+            if (!engine.IsLoaded) return;
+            markers.Add(scrubDir != 0 ? scrubPos : engine.Position);
+        }
+
+        void JumpToMarker(int number)
+        {
+            var m = markers.Get(number);
+            if (m == null) return;
+            SeekTo(m.Time);
+            wave.Follow(m.Time, true);
+        }
+
+        void RenameMarker(Marker m)
+        {
+            var label = Prompt.Show(this, "Marker " + m.Number, "Label for marker " + m.Number + " (" + U.Clock(m.Time, 1) + "):", m.Label);
+            if (label != null) markers.Rename(m, label);
+        }
+
+        void BuildMarkersMenu()
+        {
+            var items = mMarkers.DropDownItems;
+            items.Clear();
+            var add = new ToolStripMenuItem("&Add Marker at Playhead", null, (s, e) => AddMarker()) { ShortcutKeyDisplayString = "M", Enabled = engine.IsLoaded };
+            items.Add(add);
+            if (markers.Count > 0)
+            {
+                items.Add(new ToolStripSeparator());
+                foreach (var m in markers.ByNumber)
+                {
+                    var mk = m;
+                    string text = U.Clock(mk.Time, 1) + "    " + mk.Display;
+                    var it = new ToolStripMenuItem(text, null, (s, e) => JumpToMarker(mk.Number));
+                    if (mk.Number <= 10) it.ShortcutKeyDisplayString = (mk.Number % 10).ToString();
+                    items.Add(it);
+                }
+                items.Add(new ToolStripSeparator());
+                items.Add(new ToolStripMenuItem("&Clear All Markers…", null, (s, e) =>
+                {
+                    if (MessageBox.Show(this, "Delete all " + markers.Count + " markers for this file?", AppName,
+                            MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
+                        markers.Clear();
+                }));
+            }
+            Theme.StyleDropDown(mMarkers);
         }
 
         void Tick()
@@ -506,10 +590,14 @@ namespace PedalScribe
                 "   Left arrow or F7  –  hold to rewind\n" +
                 "   Right arrow or F8  –  hold to fast-forward\n" +
                 "   Home / End  –  jump to start / end\n" +
+                "   M  –  add a marker at the playhead (or the flag button)\n" +
+                "   1–9, 0  –  jump to marker 1–9, 10\n" +
                 "   Ctrl+O open   ·   Ctrl+1 zoom in   ·   Ctrl+3 zoom out   ·   Ctrl+F fit\n\n" +
                 "MOUSE\n" +
                 "   Click the waveform to jump there\n" +
-                "   Wheel to zoom   ·   Shift+wheel to scroll\n\n" +
+                "   Wheel to zoom   ·   Shift+wheel to scroll\n" +
+                "   Click a marker flag to jump · double-click to label · right-click to rename/delete\n" +
+                "   Right-click the waveform to add a marker there\n\n" +
                 "RW/FF speed sets how fast the playhead moves while a pedal is held.",
                 AppName + " — Controls", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
