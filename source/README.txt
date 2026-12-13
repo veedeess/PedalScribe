@@ -7,18 +7,26 @@ while you type in another program.
 
 GETTING STARTED
 ---------------
-1. Put PedalScribe.exe wherever you like (Desktop, Documents...).
-   There's nothing to install.
-2. Plug in the foot pedal. You can do this before or after opening the program.
-3. Double-click PedalScribe.exe.
+There are two versions. Pick one:
+  PedalScribe-Setup.exe   Installer. Adds a Start Menu shortcut and an
+                          uninstaller. No admin rights needed.
+  PedalScribe.exe         Portable. A single file, nothing to install.
+                          Run it from anywhere, even a USB stick.
+
+1. Installer: run PedalScribe-Setup.exe and click through. You can add a
+   desktop shortcut and put PedalScribe in the "Open with" menu for audio
+   files. Afterwards, start it from the Start Menu. To remove it later,
+   go to Settings > Apps.
+   Portable: put PedalScribe.exe wherever you like and double-click it.
    - The first time, Windows may show "Windows protected your PC".
      Click "More info", then "Run anyway".
-4. Open a recording in any of these ways:
+2. Plug in the foot pedal. You can do this before or after opening the program.
+3. Open a recording in any of these ways:
    - File > Open (Ctrl+O)
    - Drag the file onto the window
    - Right-click the file > Open with > PedalScribe
    MP3, WAV, M4A and WMA files all work.
-5. Click into your transcription program and use the pedal.
+4. Click into your transcription program and use the pedal.
    The pedal works even when PedalScribe isn't the window in front.
 
 

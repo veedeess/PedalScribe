@@ -4,23 +4,28 @@
 
 PedalScribe is a transcription player for Windows that you control with a foot pedal. Load an audio file, then use the VEC Infinity foot pedal while you type in another program.
 
-**Download:** get `PedalScribe.exe` from the [latest release](https://github.com/veedeess/PedalScribe/releases/latest). There's nothing to install.
+**Download** from the [latest release](https://github.com/veedeess/PedalScribe/releases/latest). Pick one:
+
+- **PedalScribe-Setup.exe**: installer. Adds a Start Menu shortcut and an uninstaller. No admin rights needed.
+- **PedalScribe.exe**: portable. A single file with nothing to install, so you can run it from anywhere, even a USB stick.
 
 ---
 
 ## Getting started
 
-1. Put `PedalScribe.exe` wherever you like (Desktop, Documents…).
-2. Plug in the foot pedal. You can do this before or after opening the program.
-3. Double-click `PedalScribe.exe`.
+1. Install or unpack it:
+   - **Installer:** run `PedalScribe-Setup.exe` and click through. You can add a desktop shortcut and put PedalScribe in the **Open with** menu for audio files. Afterwards, start it from the Start Menu. To remove it later, go to **Settings → Apps**.
+   - **Portable:** put `PedalScribe.exe` wherever you like (Desktop, Documents…) and double-click it.
+
    The first time, Windows may show **"Windows protected your PC"**. Click **More info → Run anyway**.
-4. Open a recording in any of these ways:
+2. Plug in the foot pedal. You can do this before or after opening the program.
+3. Open a recording in any of these ways:
    - **File > Open** (Ctrl+O)
    - Drag the file onto the window
-   - Right-click the file → **Open with → PedalScribe**
+   - Right-click the file → **Open with → PedalScribe** (with the installer, it's listed there automatically)
 
    MP3, WAV, M4A and WMA files all work.
-5. Click into your transcription program and use the pedal. The pedal works even when PedalScribe isn't the window in front.
+4. Click into your transcription program and use the pedal. The pedal works even when PedalScribe isn't the window in front.
 
 ## Foot pedal
 

@@ -4,7 +4,7 @@ A minimal transcription player for Windows. It has a dark waveform view and supp
 
 ## Automatic builds (GitHub)
 
-To publish a new version, change the number in `source/version.txt` (for example 5 → 6) and push to `main`. GitHub then builds `PedalScribe.exe` on Windows and publishes it as release `v6` with `README.txt` attached.
+To publish a new version, change the number in `source/version.txt` (for example 5 → 6) and push to `main`. GitHub then builds the portable `PedalScribe.exe` and the installer `PedalScribe-Setup.exe` on Windows, and publishes both as release `v6` with `README.txt` attached. The installer is made with Inno Setup from `installer.iss`, using a pinned compiler downloaded during the build.
 
 Pushing a tag like `v6` does the same thing. So does **Actions → Build and release → Run workflow** with a version filled in. Leave the version blank there for a test build without a release.
 
